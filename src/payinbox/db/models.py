@@ -3,6 +3,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase
 
+from payinbox.db import schema_v2 as schema
+
 
 class Base(DeclarativeBase):
     pass
@@ -44,3 +46,27 @@ class InboxEvent(Base):
         sa.Index("ix_inbox_type", "event_type", "received_at"),
         sa.Index("ix_inbox_received", "received_at"),
     )
+
+
+class Payment(Base):
+    __table__ = schema.entity(Base.metadata, "payment")
+
+
+class Refund(Base):
+    __table__ = schema.entity(Base.metadata, "refund")
+
+
+class Order(Base):
+    __table__ = schema.entity(Base.metadata, "order")
+
+
+class StateTransition(Base):
+    __table__ = schema.transitions(Base.metadata)
+
+
+class Delivery(Base):
+    __table__ = schema.deliveries(Base.metadata)
+
+
+class DeliveryAttempt(Base):
+    __table__ = schema.attempts(Base.metadata)
