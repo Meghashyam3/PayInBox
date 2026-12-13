@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
+
+from payinbox.domain.models import DomainEvent
 
 
 class SignatureError(Exception):
@@ -22,3 +25,9 @@ class GatewayAdapter(Protocol):
 
     def verify(self, headers: Mapping[str, str], raw_body: bytes) -> VerifiedRequest: ...
     def supported_event_types(self) -> frozenset[str]: ...
+
+    def parse(self, payload: dict[str, object], received_at: datetime) -> list[DomainEvent]: ...
+
+
+class ParseError(ValueError):
+    pass

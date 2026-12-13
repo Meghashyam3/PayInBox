@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 import unicodedata
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 
+from payinbox.domain.models import DomainEvent
 from payinbox.gateways.base import MissingEventIdError, SignatureError, VerifiedRequest
 from payinbox.security import verify_signature
 
@@ -39,4 +41,13 @@ class RazorpayAdapter:
                 "refund.processed",
                 "refund.failed",
             ]
+        )
+
+    def parse(self, payload: dict[str, object], received_at: datetime) -> list[DomainEvent]:
+        from .parsing import parse_event
+
+        return (
+            parse_event(payload, received_at)
+            if event_type(payload) in self.supported_event_types()
+            else []
         )
