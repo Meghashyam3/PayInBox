@@ -7,6 +7,10 @@ x-settings: &settings
   PAYINBOX_DB_MAX_OVERFLOW: ${PAYINBOX_DB_MAX_OVERFLOW:-10}
   PAYINBOX_DB_CONNECT_TIMEOUT_SECONDS: ${PAYINBOX_DB_CONNECT_TIMEOUT_SECONDS:-5}
 
+  PAYINBOX_PROCESSING_MAX_ATTEMPTS: ${PAYINBOX_PROCESSING_MAX_ATTEMPTS:-5}
+  PAYINBOX_WORKER_POLL_INTERVAL_SECONDS: ${PAYINBOX_WORKER_POLL_INTERVAL_SECONDS:-1.0}
+  PAYINBOX_SHUTDOWN_GRACE_SECONDS: ${PAYINBOX_SHUTDOWN_GRACE_SECONDS:-30}
+
 services:
   db:
     image: postgres:16
@@ -38,5 +42,15 @@ services:
         condition: service_completed_successfully
     ports:
       - "127.0.0.1:${PAYINBOX_HOST_PORT:-8000}:8000"
+  worker:
+    image: payinbox-api
+    command: worker
+    environment: *settings
+    healthcheck:
+      disable: true
+    stop_grace_period: ${PAYINBOX_SHUTDOWN_GRACE_SECONDS:-30}s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 volumes:
   db-data:

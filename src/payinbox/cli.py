@@ -39,3 +39,13 @@ def migrate(downgrade_to: str | None = None) -> None:
         command.upgrade(config, "head")
     else:
         command.downgrade(config, downgrade_to)
+
+
+@app.command()
+def worker() -> None:
+    from payinbox.logging import configure_logging
+    from payinbox.workers.runner import run_worker
+
+    settings = Settings()
+    configure_logging(settings)
+    run_worker(settings)
