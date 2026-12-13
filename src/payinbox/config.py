@@ -73,3 +73,7 @@ class Settings(BaseSettings):
                 "PAYINBOX_RAZORPAY_WEBHOOK_SECRETS needs unique real keys, minimum 16 chars"
             )
         return [SecretStr(k) for k in keys]
+
+    processing_max_attempts: int = Field(default=5, ge=1, le=20)
+    worker_poll_interval_seconds: float = Field(default=1.0, ge=0.1, le=60)
+    shutdown_grace_seconds: int = Field(default=30, ge=1, le=300)
