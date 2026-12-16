@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
-FROM python:3.12-alpine AS build
+# python:3.12-alpine
+FROM python:3.12-alpine@sha256:cacea6413405af7efdaae645a67f890109dc8a3b5f138162491a2e56e87306a8 AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.12 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
-FROM python:3.12-alpine
+# python:3.12-alpine
+FROM python:3.12-alpine@sha256:cacea6413405af7efdaae645a67f890109dc8a3b5f138162491a2e56e87306a8
 RUN adduser -D -u 10001 payinbox
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
