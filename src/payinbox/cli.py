@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 import typer
 import uvicorn
+from pydantic import ValidationError
 
 from payinbox import __version__
 from payinbox.api.app import create_app
@@ -46,6 +47,18 @@ def worker() -> None:
     from payinbox.logging import configure_logging
     from payinbox.workers.runner import run_worker
 
-    settings = Settings()
+    try:
+        settings = Settings()
+        settings.require_forwarding()
+    except ValidationError as exc:
+        for error in exc.errors(include_input=False):
+            field = str(error["loc"][0]).upper() if error["loc"] else ""
+            if field and not field.startswith("PAYINBOX_"):
+                field = "PAYINBOX_" + field
+            typer.echo(f"{field} {error['msg']}".strip(), err=True)
+        raise typer.Exit(2) from None
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
     configure_logging(settings)
     run_worker(settings)

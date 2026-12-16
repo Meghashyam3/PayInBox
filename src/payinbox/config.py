@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -77,3 +77,52 @@ class Settings(BaseSettings):
     processing_max_attempts: int = Field(default=5, ge=1, le=20)
     worker_poll_interval_seconds: float = Field(default=1.0, ge=0.1, le=60)
     shutdown_grace_seconds: int = Field(default=30, ge=1, le=300)
+
+    forward_url: str = Field("", repr=False)
+    forward_secret: SecretStr | None = None
+    allow_insecure_targets: bool = False
+    allow_private_targets: bool = False
+    forward_connect_timeout_seconds: float = Field(3, ge=0.5, le=30)
+    forward_read_timeout_seconds: float = Field(10, ge=1, le=120)
+    forward_base_delay_seconds: float = Field(10, ge=1, le=3600)
+    forward_backoff_factor: float = Field(2, ge=1.1, le=10)
+    forward_max_delay_seconds: float = Field(3600, allow_inf_nan=False)
+    forward_max_attempts: int = Field(15, ge=1, le=100)
+    lease_seconds: int = 60
+    worker_batch_size: int = Field(10, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def validate_forward(self) -> Self:
+        from payinbox.security import parse_target
+
+        if self.environment == "production" and (
+            self.allow_private_targets or self.allow_insecure_targets
+        ):
+            raise ValueError(
+                "PAYINBOX_ALLOW_PRIVATE_TARGETS and "
+                "PAYINBOX_ALLOW_INSECURE_TARGETS must be false in production"
+            )
+        if self.forward_url:
+            try:
+                parse_target(
+                    self.forward_url, self.allow_insecure_targets, self.allow_private_targets
+                )
+            except ValueError as exc:
+                raise ValueError(f"PAYINBOX_FORWARD_URL: {exc}") from None
+        if self.forward_secret is not None:
+            key = self.forward_secret.get_secret_value()
+            if len(key.strip()) < 32 or placeholder(key):
+                raise ValueError("PAYINBOX_FORWARD_SECRET needs 32+ non-placeholder characters")
+        if (
+            self.lease_seconds
+            < self.forward_connect_timeout_seconds + self.forward_read_timeout_seconds + 15
+        ):
+            raise ValueError("PAYINBOX_LEASE_SECONDS must cover connect + read + 15")
+        if self.forward_max_delay_seconds < self.forward_base_delay_seconds:
+            raise ValueError("PAYINBOX_FORWARD_MAX_DELAY_SECONDS must cover base delay")
+        return self
+
+    def require_forwarding(self) -> bytes:
+        if not self.forward_url or self.forward_secret is None:
+            raise ValueError("Worker requires PAYINBOX_FORWARD_URL and PAYINBOX_FORWARD_SECRET")
+        return self.forward_secret.get_secret_value().encode()

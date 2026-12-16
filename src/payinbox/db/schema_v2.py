@@ -135,6 +135,7 @@ def deliveries(metadata: sa.MetaData) -> sa.Table:
         ),
         sa.Column("payload", JSONB, nullable=False),
         sa.Column("status", sa.Text, nullable=False, server_default="pending"),
+        sa.Column("attempt_seq", sa.Integer, nullable=False, server_default="0"),
         sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
         stamp("next_attempt_at", True),
         stamp("locked_until"),

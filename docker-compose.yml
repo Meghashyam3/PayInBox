@@ -1,5 +1,5 @@
 x-settings: &settings
-  PAYINBOX_ENVIRONMENT: development
+  PAYINBOX_ENVIRONMENT: ${PAYINBOX_ENVIRONMENT:-development}
   PAYINBOX_DATABASE_URL: ${PAYINBOX_DATABASE_URL:?Run python scripts/create_env.py}
   PAYINBOX_RAZORPAY_WEBHOOK_SECRETS: ${PAYINBOX_RAZORPAY_WEBHOOK_SECRETS:?Run python scripts/create_env.py}
   PAYINBOX_MAX_BODY_BYTES: ${PAYINBOX_MAX_BODY_BYTES:-1048576}
@@ -45,7 +45,13 @@ services:
   worker:
     image: payinbox-api
     command: worker
-    environment: *settings
+    environment:
+      <<: *settings
+      PAYINBOX_FORWARD_URL: ${PAYINBOX_FORWARD_URL}
+      PAYINBOX_FORWARD_SECRET: ${PAYINBOX_FORWARD_SECRET}
+      PAYINBOX_ALLOW_INSECURE_TARGETS: ${PAYINBOX_ALLOW_INSECURE_TARGETS}
+      PAYINBOX_ALLOW_PRIVATE_TARGETS: ${PAYINBOX_ALLOW_PRIVATE_TARGETS}
+    env_file: .env
     healthcheck:
       disable: true
     stop_grace_period: ${PAYINBOX_SHUTDOWN_GRACE_SECONDS:-30}s
