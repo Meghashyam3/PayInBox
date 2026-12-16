@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
-FROM python:3.12-slim AS build
+FROM python:3.12-alpine AS build
 COPY --from=ghcr.io/astral-sh/uv:0.12.12 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
-FROM python:3.12-slim
-RUN useradd --uid 10001 --create-home payinbox
+FROM python:3.12-alpine
+RUN adduser -D -u 10001 payinbox
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
