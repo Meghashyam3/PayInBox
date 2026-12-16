@@ -49,7 +49,7 @@ class SystemClock:
 
 def forward_loop(settings: Settings, stop: Event) -> None:
     factory = sessions(settings)
-    rng = Random()
+    rng = Random()  # Retry timing jitter only.  # nosec B311
     while not stop.is_set():
         try:
             if forward_batch(factory, settings, SystemClock(), rng, SystemResolver(), stop=stop):

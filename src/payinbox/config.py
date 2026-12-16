@@ -31,7 +31,7 @@ class Settings(BaseSettings):
         env_prefix="PAYINBOX_", hide_input_in_errors=True, extra="ignore", env_file=".env"
     )
     environment: Literal["development", "production"] = "production"
-    host: str = "0.0.0.0"
+    host: str = "0.0.0.0"  # Compose publishes only on loopback.  # nosec B104
     port: int = Field(8000, ge=1, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_format: Literal["json", "console"] = "json"

@@ -26,7 +26,8 @@ def clean(value: object) -> object:
 
 def redact(logger: WrappedLogger, method: str, event: EventDict) -> EventDict:
     result = clean(event)
-    assert isinstance(result, dict)
+    if not isinstance(result, dict):
+        raise TypeError("Expected a redacted event mapping")
     return result
 
 

@@ -64,7 +64,8 @@ def apply_event(
         inbox_event_id=str(key),
     )
     if decision.outcome == Outcome.APPLIED:
-        assert decision.new_state is not None
+        if decision.new_state is None:
+            raise ValueError("Applied transition requires a destination state")
         envelope_id = uuid_factory()
         payload = build_envelope(
             envelope_id,
