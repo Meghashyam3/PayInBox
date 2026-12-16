@@ -31,6 +31,16 @@ class Settings(BaseSettings):
         env_prefix="PAYINBOX_", hide_input_in_errors=True, extra="ignore", env_file=".env"
     )
     environment: Literal["development", "production"] = "production"
+    admin_api_key: SecretStr | None = None
+
+    def require_admin(self) -> bytes:
+        key = self.admin_api_key.get_secret_value() if self.admin_api_key else ""
+        if len(key.strip()) < 32 or placeholder(key) or any(c.isspace() for c in key):
+            raise ValueError(
+                "PAYINBOX_ADMIN_API_KEY requires 32+ non-placeholder characters without whitespace"
+            )
+        return key.encode()
+
     host: str = "0.0.0.0"  # Compose publishes only on loopback.  # nosec B104
     port: int = Field(8000, ge=1, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

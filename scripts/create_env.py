@@ -13,6 +13,9 @@ def main() -> None:
         key, _, value = line.partition("=")
         if key == "PAYINBOX_FORWARD_URL":
             line = "PAYINBOX_FORWARD_URL=http://mock-merchant:9000/events"
+        if key == "PAYINBOX_ADMIN_API_KEY":
+            lines.append(f"{key}={token_hex(32)}")
+            continue
         if "CHANGE_ME" in value:
             if key in {"POSTGRES_PASSWORD", "PAYINBOX_DATABASE_URL"}:
                 value = value.replace("CHANGE_ME", password)

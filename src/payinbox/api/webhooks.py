@@ -75,7 +75,23 @@ def oversized() -> JSONResponse:
     return error(413, "payload_too_large", "Payload too large")
 
 
-@router.post("/webhooks/razorpay")
+@router.post(
+    "/webhooks/razorpay",
+    operation_id="receiveRazorpayWebhook",
+    responses={code: {"description": "Webhook response"} for code in (200, 400, 401, 413, 503)},
+    openapi_extra={
+        "parameters": [
+            {"name": name, "in": "header", "required": True, "schema": {"type": "string"}}
+            for name in ("X-Razorpay-Signature", "x-razorpay-event-id")
+        ],
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {"schema": {"type": "object", "additionalProperties": True}}
+            },
+        },
+    },
+)
 async def ingest(request: Request) -> JSONResponse:
     settings: Settings = request.app.state.settings
     adapter: RazorpayAdapter = request.app.state.adapter

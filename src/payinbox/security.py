@@ -102,3 +102,12 @@ def validate_target(
     if not ips:
         raise TargetNotAllowed("empty resolution")
     return ValidatedTarget(scheme, host, port, path, ips[0])
+
+
+def verify_bearer(authorization_header: str | None, key: bytes) -> bool:
+    parts = (authorization_header or "").split()
+    return (
+        len(parts) == 2
+        and parts[0].lower() == "bearer"
+        and hmac.compare_digest(parts[1].encode(), key)
+    )

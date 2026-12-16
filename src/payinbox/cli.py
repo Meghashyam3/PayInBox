@@ -18,6 +18,11 @@ def version() -> None:
 @app.command()
 def serve() -> None:
     settings = Settings()
+    try:
+        settings.require_admin()
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
     uvicorn.run(
         create_app(settings),
         host=settings.host,
