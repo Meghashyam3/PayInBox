@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -69,3 +70,31 @@ def update_after_decision(
         )
         values["payment_id"] = sa.func.coalesce(table.c.payment_id, linked)
     session.execute(table.update().where(table.c.id == entity_id).values(**values))
+
+
+def candidates(
+    session: Session,
+    table: sa.Table,
+    now: datetime,
+    stale_after_s: int,
+    interval_s: int,
+    max_age_s: int,
+    limit: int,
+) -> list[sa.RowMapping]:
+    c = table.c
+    states = ("failed", "authorized") if table.name == "payments" else ("pending",)
+    stmt = (
+        sa.select(table)
+        .where(
+            c.state.in_(states),
+            c.updated_at < now - timedelta(seconds=stale_after_s),
+            c.created_at > now - timedelta(seconds=max_age_s),
+            sa.or_(
+                c.last_reconciled_at.is_(None),
+                c.last_reconciled_at < now - timedelta(seconds=interval_s),
+            ),
+        )
+        .order_by(c.last_reconciled_at.nulls_first(), c.created_at, c.id)
+        .limit(limit)
+    )
+    return list(session.execute(stmt).mappings())

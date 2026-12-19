@@ -11,6 +11,16 @@ def main() -> None:
     lines = []
     for line in Path(".env.example").read_text().splitlines():
         key, _, value = line.partition("=")
+        demo = {
+            "PAYINBOX_RECONCILE_INTERVAL_SECONDS": "3600",
+            "PAYINBOX_RECONCILE_STALE_AFTER_SECONDS": "0",
+            "PAYINBOX_RAZORPAY_API_BASE_URL": "http://mock-gateway:9100",
+        }
+        if key in demo:
+            line = f"{key}={demo[key]}"
+        if key in {"PAYINBOX_RAZORPAY_KEY_ID", "PAYINBOX_RAZORPAY_KEY_SECRET"}:
+            lines.append(f"{key}=rzp_test_{token_hex(32)}")
+            continue
         if key == "PAYINBOX_FORWARD_URL":
             line = "PAYINBOX_FORWARD_URL=http://mock-merchant:9000/events"
         if key == "PAYINBOX_ADMIN_API_KEY":

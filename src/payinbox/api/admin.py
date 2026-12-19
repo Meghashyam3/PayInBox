@@ -11,6 +11,7 @@ from payinbox.api import schemas as m
 from payinbox.api.deps import authorize
 from payinbox.api.pagination import Limit, decode_cursor, encode_cursor
 from payinbox.db.repositories import admin as db
+from payinbox.db.repositories import findings
 
 errors: dict[int | str, dict[str, Any]] = {
     code: {"model": m.Error} for code in (401, 404, 409, 422, 500)
@@ -24,7 +25,11 @@ def listing(
     anchor = decode_cursor(cursor) if cursor is not None else None
     try:
         with request.app.state.sessions() as s:
-            rows = db.page(s, table, params, limit, anchor)
+            rows = (
+                findings.list_findings(s, params, limit, anchor)
+                if table is findings.table
+                else db.page(s, table, params, limit, anchor)
+            )
     except db.BadCursor:
         raise HTTPException(422, "cursor") from None
     token = None
@@ -183,3 +188,14 @@ def get_deliveries(request: Request, id: UUID) -> dict[str, Any]:
 @router.post("/deliveries/{id}/replay", operation_id="replayDelivery", response_model=m.Delivery)
 def replay_deliveries(request: Request, id: UUID) -> dict[str, Any]:
     return get(request, db.deliveries, id, True)
+
+
+@router.get("/findings", operation_id="listFindings", response_model=m.Page[m.Finding])
+def list_findings(
+    request: Request,
+    limit: Limit = 50,
+    cursor: str | None = None,
+    finding_type: Literal["repaired", "conflict", "not_found", "error"] | None = None,
+    run_id: UUID | None = None,
+) -> dict[str, Any]:
+    return listing(request, findings.table, limit, cursor, finding_type=finding_type, run_id=run_id)

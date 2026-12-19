@@ -11,9 +11,10 @@ def write_transition(
     session: Session,
     kind: EntityKind,
     entity_id: UUID,
-    inbox_id: UUID,
+    inbox_id: UUID | None,
     before: str | None,
     d: Decision,
+    finding_id: UUID | None = None,
 ) -> UUID:
     t = StateTransition.__table__
     result: UUID = session.execute(
@@ -22,7 +23,8 @@ def write_transition(
             entity_type=kind,
             entity_id=entity_id,
             inbox_event_id=inbox_id,
-            source="webhook",
+            source="reconciliation" if finding_id else "webhook",
+            finding_id=finding_id,
             from_state=before,
             to_state=d.new_state,
             outcome=d.outcome,

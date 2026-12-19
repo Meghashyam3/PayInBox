@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import RowMapping
@@ -17,3 +18,11 @@ def update_after_decision(
     session: Session, entity_id: UUID, attrs: Attributes, decision: Decision
 ) -> None:
     entities.update_after_decision(session, Payment.__table__, entity_id, attrs, decision)
+
+
+def select_reconcilable(
+    session: Session, now: datetime, stale_after_s: int, interval_s: int, max_age_s: int, limit: int
+) -> list[RowMapping]:
+    return entities.candidates(
+        session, Payment.__table__, now, stale_after_s, interval_s, max_age_s, limit
+    )

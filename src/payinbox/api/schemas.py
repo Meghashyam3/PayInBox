@@ -203,3 +203,16 @@ class ReplayResult(BaseModel):
     matched: int
     queued: int
     sample_ids: list[UUID] = Field(default_factory=list, max_length=50)
+
+
+class Finding(BaseModel):
+    id: UUID
+    run_id: UUID
+    entity_type: Literal["payment", "refund"]
+    entity_id: UUID
+    finding_type: Literal["repaired", "conflict", "not_found", "error"]
+    local_state: str | None = None
+    gateway_state: str | None = None
+    action: Literal["applied_transition", "none"]
+    evidence: dict[str, object] = Field(default_factory=dict)
+    created_at: Stamp

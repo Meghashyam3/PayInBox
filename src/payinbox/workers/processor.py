@@ -19,7 +19,7 @@ from payinbox.db.repositories import (
     transitions,
 )
 from payinbox.domain.envelope import build_envelope
-from payinbox.domain.models import DomainEvent, EntityKind, Outcome
+from payinbox.domain.models import Attributes, Decision, DomainEvent, EntityKind, Outcome
 from payinbox.domain.state_machine import decide, merge_attributes
 from payinbox.gateways.base import GatewayAdapter, ParseError
 
@@ -52,8 +52,30 @@ def apply_event(
         log.warning("order_mismatch", entity_kind=kind)
     decision = decide(kind, before, current, event)
     attrs = merge_attributes(kind, current, event)
-    transition = transitions.write_transition(session, kind, row["id"], key, before, decision)
-    repo.update_after_decision(session, row["id"], attrs, decision)
+    persist_decision(
+        session, row["id"], before, event, attrs, decision, uuid_factory, key, gateway_id
+    )
+
+
+def persist_decision(
+    session: Session,
+    entity_id: UUID,
+    before: str | None,
+    event: DomainEvent,
+    attrs: Attributes,
+    decision: Decision,
+    uuid_factory: Callable[[], UUID],
+    key: UUID | None = None,
+    gateway_id: str | None = None,
+    finding_id: UUID | None = None,
+) -> None:
+    kind = event.entity_kind
+    repo = REPOS[kind]
+    transition = transitions.write_transition(
+        session, kind, entity_id, key, before, decision, finding_id
+    )
+    if finding_id is None or decision.outcome == Outcome.APPLIED:
+        repo.update_after_decision(session, entity_id, attrs, decision)
     log.info(
         "decision_made",
         entity_kind=kind,
@@ -75,7 +97,7 @@ def apply_event(
             decision.new_state,
             event,
             attrs,
-            "webhook",
+            "reconciliation" if finding_id else "webhook",
             gateway_id,
         )
         deliveries.insert_delivery(session, transition, envelope_id, payload)

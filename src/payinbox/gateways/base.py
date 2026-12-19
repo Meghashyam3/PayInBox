@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Protocol
 
 from payinbox.domain.models import DomainEvent
+from payinbox.domain.reconcile import RemoteSnapshot
 
 
 class SignatureError(Exception):
@@ -23,6 +24,9 @@ class VerifiedRequest:
 class GatewayAdapter(Protocol):
     name: str
 
+    def fetch_payment(self, id: str) -> RemoteSnapshot: ...
+    def fetch_refund(self, id: str) -> RemoteSnapshot: ...
+
     def verify(self, headers: Mapping[str, str], raw_body: bytes) -> VerifiedRequest: ...
     def supported_event_types(self) -> frozenset[str]: ...
 
@@ -31,3 +35,25 @@ class GatewayAdapter(Protocol):
 
 class ParseError(ValueError):
     pass
+
+
+class GatewayProtocolError(Exception):
+    pass
+
+
+class GatewayUnavailable(Exception):
+    pass
+
+
+class GatewayAuthError(Exception):
+    pass
+
+
+class GatewayNotFound(Exception):
+    pass
+
+
+class GatewayRateLimited(Exception):
+    def __init__(self, retry_after_seconds: int | None = None):
+        self.retry_after_seconds = retry_after_seconds
+        super().__init__("Gateway rate limited")

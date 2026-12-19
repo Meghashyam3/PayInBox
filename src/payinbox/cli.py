@@ -55,6 +55,8 @@ def worker() -> None:
     try:
         settings = Settings()
         settings.require_forwarding()
+        if settings.reconcile_enabled:
+            settings.gateway_auth()
     except ValidationError as exc:
         for error in exc.errors(include_input=False):
             field = str(error["loc"][0]).upper() if error["loc"] else ""
@@ -67,3 +69,37 @@ def worker() -> None:
         raise typer.Exit(2) from None
     configure_logging(settings)
     run_worker(settings)
+
+
+@app.command()
+def reconcile(once: bool = False) -> None:
+    import json
+    import sys
+    from contextlib import redirect_stdout
+    from dataclasses import asdict
+
+    from payinbox.db.session import sessions
+    from payinbox.gateways.razorpay.adapter import RazorpayAdapter
+    from payinbox.gateways.razorpay.client import RazorpayClient
+    from payinbox.logging import configure_logging
+    from payinbox.workers.reconciler import run_reconciliation
+    from payinbox.workers.runner import SystemClock
+
+    if not once:
+        raise typer.BadParameter("--once required")
+    try:
+        settings = Settings()
+        settings.gateway_auth()
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(2) from None
+    with redirect_stdout(sys.stderr):
+        configure_logging(settings)
+        result = run_reconciliation(
+            settings,
+            sessions(settings),
+            RazorpayAdapter([], RazorpayClient(settings)),
+            SystemClock(),
+        )
+    typer.echo(json.dumps(asdict(result), default=str))
+    raise typer.Exit({"completed": 0, "aborted": 1, "skipped_lock_held": 3}[result.outcome])

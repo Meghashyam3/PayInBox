@@ -4,8 +4,11 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from payinbox.domain.models import DomainEvent
+from payinbox.domain.reconcile import RemoteSnapshot
 from payinbox.gateways.base import MissingEventIdError, SignatureError, VerifiedRequest
 from payinbox.security import verify_signature
+
+from .client import RazorpayClient
 
 
 def event_type(payload: dict[str, object]) -> str:
@@ -16,7 +19,18 @@ def event_type(payload: dict[str, object]) -> str:
 class RazorpayAdapter:
     name = "razorpay"
 
-    def __init__(self, secrets: Sequence[bytes]):
+    def fetch_payment(self, id: str) -> RemoteSnapshot:
+        if self.client is None:
+            raise RuntimeError("Gateway client required")
+        return self.client.fetch_payment(id)
+
+    def fetch_refund(self, id: str) -> RemoteSnapshot:
+        if self.client is None:
+            raise RuntimeError("Gateway client required")
+        return self.client.fetch_refund(id)
+
+    def __init__(self, secrets: Sequence[bytes], client: RazorpayClient | None = None):
+        self.client = client
         self.secrets = tuple(secrets)
 
     def verify(self, headers: Mapping[str, str], raw_body: bytes) -> VerifiedRequest:

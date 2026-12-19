@@ -12,10 +12,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from payinbox.config import Settings
 from payinbox.db.session import sessions
 from payinbox.gateways.razorpay.adapter import RazorpayAdapter
+from payinbox.gateways.razorpay.client import RazorpayClient
 from payinbox.security import SystemResolver
 from payinbox.workers.forwarder import forward_batch
 
 from .processor import ProcessResult, process_next_event
+from .reconciler import run_reconciliation
 
 
 def run_loop(settings: Settings, stop: Event) -> None:
@@ -63,6 +65,8 @@ def run_threads(settings: Settings, stop: Event) -> None:
     threads = [
         Thread(target=loop, args=(settings, stop), daemon=True) for loop in (run_loop, forward_loop)
     ]
+    if settings.reconcile_enabled:
+        threads.append(Thread(target=reconcile_loop, args=(settings, stop), daemon=True))
     for thread in threads:
         thread.start()
     while not stop.wait(0.1):
@@ -73,3 +77,14 @@ def run_threads(settings: Settings, stop: Event) -> None:
     for thread in threads:
         thread.join(max(0.0, deadline - monotonic()))
     structlog.get_logger().info("shutdown", grace_expired=any(t.is_alive() for t in threads))
+
+
+def reconcile_loop(settings: Settings, stop: Event) -> None:
+    factory = sessions(settings)
+    adapter = RazorpayAdapter([], RazorpayClient(settings))
+    while not stop.is_set():
+        try:
+            run_reconciliation(settings, factory, adapter, SystemClock(), uuid4, "schedule", stop)
+        except Exception as exc:
+            structlog.get_logger().error("gateway_error", reason=type(exc).__name__)
+        stop.wait(settings.reconcile_interval_seconds)

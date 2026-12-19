@@ -4,6 +4,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase
 
 from payinbox.db import schema_v2 as schema
+from payinbox.db import schema_v3
 
 
 class Base(DeclarativeBase):
@@ -70,3 +71,16 @@ class Delivery(Base):
 
 class DeliveryAttempt(Base):
     __table__ = schema.attempts(Base.metadata)
+
+
+class ReconciliationRun(Base):
+    __table__ = schema_v3.runs(Base.metadata)
+
+
+class Finding(Base):
+    __table__ = schema_v3.findings(Base.metadata)
+
+
+StateTransition.__table__.c.finding_id.append_foreign_key(
+    sa.ForeignKey("findings.id", name="fk_transition_finding")
+)
