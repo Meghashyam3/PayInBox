@@ -9,7 +9,7 @@ RUN uv sync --frozen --no-dev --no-editable
 
 # python:3.12-alpine
 FROM python:3.12-alpine@sha256:cacea6413405af7efdaae645a67f890109dc8a3b5f138162491a2e56e87306a8
-RUN adduser -D -u 10001 payinbox
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client sqlite-libs && adduser -D -u 10001 payinbox
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1
