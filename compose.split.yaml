@@ -1,0 +1,23 @@
+services:
+  api:
+    command: [serve]
+    environment:
+      PAYINBOX_WORKER_METRICS_DIR: /shared/worker
+    volumes: ["metrics:/shared:ro"]
+  worker:
+    image: payinbox-java:local
+    env_file: .env
+    command: [worker]
+    environment:
+      PAYINBOX_WORKER_METRICS_DIR: /shared/worker
+    healthcheck:
+      test: ["CMD-SHELL","test -s /shared/worker/worker.prom && test $$(($$(date +%s) - $$(stat -c %Y /shared/worker/worker.prom))) -lt 60"]
+      interval: 5s
+      start_period: 15s
+    volumes: ["metrics:/shared"]
+    stop_grace_period: 45s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+volumes:
+  metrics: {}

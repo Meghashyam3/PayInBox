@@ -1,0 +1,4 @@
+**
+!target/
+target/*
+!target/payinbox-0.7.0.jar
