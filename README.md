@@ -1,0 +1,77 @@
+# PayInBox
+
+PayInBox is a self-hosted Java service that receives Razorpay webhooks, tracks payments, refunds and orders in PostgreSQL, and forwards signed state changes to your application.
+
+If a capture arrives before its authorization, PayInBox keeps the payment captured. It records the late authorization as an ignored transition and sends no extra notification.
+
+**Java 21 · Spring Boot · PostgreSQL 16 · JDBC · Flyway · Maven · Docker**
+
+## How an event moves through PayInBox
+
+1. The [webhook endpoint](src/main/java/io/payinbox/Api.java) verifies the HMAC-SHA256 signature over the raw bytes. It acknowledges the event after PostgreSQL commits it. A unique constraint prevents concurrent copies from creating duplicate inbox rows.
+2. The [processor](src/main/java/io/payinbox/Processor.java) locks the entity and asks the [state machine](src/main/java/io/payinbox/Machine.java) whether to apply the change. It writes the decision, state update and any outgoing delivery in one transaction.
+3. The [forwarder](src/main/java/io/payinbox/Forwarder.java) signs each delivery and retries transient failures with exponential backoff and jitter. A lease lets another worker recover abandoned deliveries.
+4. The optional [reconciler](src/main/java/io/payinbox/Reconciler.java) checks stale payments and refunds against Razorpay. A repair goes through the same state machine as a webhook.
+
+## Run locally
+
+Install JDK 21, Maven 3.9 and Docker with Compose v2.
+
+```sh
+git clone https://github.com/Meghashyam3/PayInBox.git
+cd PayInBox
+cp .env.example .env
+```
+
+Edit `.env` before starting. Keep the database URL and username from the example when using the included Compose stack.
+
+| Setting | What to supply |
+| --- | --- |
+| `POSTGRES_PASSWORD` | A unique password for the new database |
+| `PAYINBOX_RAZORPAY_WEBHOOK_SECRETS` | Your Razorpay webhook signing secret, at least 16 characters. During rotation, separate current and previous secrets with a comma. |
+| `PAYINBOX_ADMIN_API_KEY` | A random bearer token of at least 32 characters without whitespace |
+| `PAYINBOX_FORWARD_URL` | A public HTTPS endpoint you control that accepts signed notifications |
+| `PAYINBOX_FORWARD_SECRET` | A separate random secret of at least 32 characters shared with your receiver |
+| `PAYINBOX_METRICS_TOKEN` | Optional bearer token for metrics. Set one before exposing this endpoint. |
+
+Keep `.env` private. The example disables reconciliation so you can start without Razorpay API credentials.
+
+```sh
+mvn package
+docker compose up --build -d --wait
+curl http://127.0.0.1:8000/ready
+```
+
+A ready instance returns `{"status":"ready","database":"ok","migrations":"at_head"}`. Compose runs the migration before starting the API and workers. Run `docker compose down` to stop the stack and retain its database volume.
+
+The default port is bound to loopback. To receive Razorpay traffic, route your public HTTPS webhook URL to `POST /webhooks/razorpay` and preserve the original request body, `X-Razorpay-Signature` and `X-Razorpay-Event-Id`. Restrict access to the admin and metrics routes.
+
+## Receive signed deliveries
+
+Verify `X-PayInbox-Signature` with your forwarding secret. Compute the hexadecimal HMAC-SHA256 over the ASCII value of `X-PayInbox-Timestamp`, a literal period and the exact request body bytes. Compare in constant time and check timestamp freshness.
+
+Delivery is **at least once**. Deduplicate by `X-PayInbox-Event-Id` before applying business effects. The ID stays the same across retries. Return a 2xx response after accepting the event.
+
+## Inspect and recover
+
+Admin requests require `Authorization: Bearer <admin key>`. List endpoints support `limit` and `cursor` and return `items` and `next_cursor`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` and `GET /ready` | Check liveness and database readiness |
+| `GET /metrics` | Scrape Prometheus metrics |
+| `GET /admin/events` | Inspect inbox status and replay counts |
+| `GET /admin/payments` and `GET /admin/refunds` | Inspect current state. Append an internal UUID for transition history. |
+| `GET /admin/deliveries` | Inspect deliveries. Append an internal UUID for the envelope and attempts. |
+| `GET /admin/findings` | Review reconciliation repairs, conflicts and errors |
+| `POST /admin/events/{id}/replay` | Reprocess a failed or processed event through the state machine |
+| `POST /admin/deliveries/{id}/replay` | Requeue a dead delivery |
+| `POST /admin/replay` | Preview a filtered replay with `{"dry_run":true}` |
+
+To enable reconciliation, set `PAYINBOX_RECONCILE_ENABLED=true`, `PAYINBOX_RAZORPAY_KEY_ID` and `PAYINBOX_RAZORPAY_KEY_SECRET` in `.env`. Recreate the containers with `docker compose up -d --wait`. To trigger a manual check, run the following command.
+
+```sh
+docker compose exec api java -jar app.jar reconcile --once
+```
+
+Reconciliation checks known failed or authorized payments and pending refunds. It cannot discover entities whose webhooks were all lost. Captured payments and orders are outside its scope.
