@@ -1,0 +1,58 @@
+name: payinbox-merchant-demo
+x-service: &service
+  PAYINBOX_DATABASE_URL: jdbc:postgresql://db:5432/payinbox
+  POSTGRES_USER: payinbox
+  POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Use Quickstart.java}
+  PAYINBOX_ENVIRONMENT: development
+  PAYINBOX_RECONCILE_ENABLED: "false"
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: payinbox
+      POSTGRES_USER: payinbox
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?Use Quickstart.java}
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payinbox"]
+      interval: 2s
+      retries: 30
+  merchant-demo:
+    build: .
+    environment:
+      PAYINBOX_ENVIRONMENT: development
+      PAYINBOX_FORWARD_SECRET: ${DEMO_FORWARD_KEY:?Use Quickstart.java}
+    ports: ["127.0.0.1:19080:9000"]
+  migrate:
+    image: payinbox-merchant-demo-runtime:local
+    build: ../..
+    command: [migrate]
+    environment: *service
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    image: payinbox-merchant-demo-runtime:local
+    pull_policy: never
+    ports: ["127.0.0.1:18080:8000"]
+    command: [serve, --with-worker]
+    environment:
+      <<: *service
+      PAYINBOX_ADMIN_API_KEY: ${DEMO_ADMIN_KEY:?Use Quickstart.java}
+      PAYINBOX_RAZORPAY_WEBHOOK_SECRETS: ${DEMO_WEBHOOK_KEY:?Use Quickstart.java}
+      PAYINBOX_FORWARD_SECRET: ${DEMO_FORWARD_KEY:?Use Quickstart.java}
+      PAYINBOX_FORWARD_URL: http://merchant-demo:9000/events
+      PAYINBOX_ALLOW_PRIVATE_TARGETS: "true"
+      PAYINBOX_ALLOW_INSECURE_TARGETS: "true"
+      PAYINBOX_WORKER_POLL_INTERVAL_SECONDS: "0.2"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/ready"]
+      interval: 3s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      merchant-demo:
+        condition: service_healthy

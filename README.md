@@ -6,6 +6,37 @@ If a capture arrives before its authorization, PayInBox keeps the payment captur
 
 **Java 21 · Spring Boot · PostgreSQL 16 · JDBC · Flyway · Maven · Docker**
 
+## Try a payment locally
+
+Use JDK 21 or newer, Maven 3.9 and Docker with Compose v2. From the repository root run the following command. It uses synthetic data and generates temporary secrets. You can leave your existing `.env` untouched.
+
+```sh
+java examples/merchant-demo/Quickstart.java
+```
+
+The [simulator](examples/merchant-demo/Quickstart.java) submits the same signed `order.paid` webhook twice. Expect `accepted` followed by `duplicate`. PayInBox forwards two distinct changes, `payment.captured` and `order.paid`. The [Java merchant](examples/merchant-demo/src/main/java/io/payinbox/example/Merchant.java) verifies both signatures and records one change to the order.
+
+Open [the order list](http://127.0.0.1:19080/orders) to see the result. Your order ID will vary.
+
+```json
+{"orders":[{"id":"order_…","status":"paid","updates":1}],"unique_events":2}
+```
+
+The demo binds PayInBox to loopback port 18080 and the merchant to 19080. Free those ports before starting. If startup fails, check that Docker is running, then use the cleanup command below and retry.
+
+```sh
+java examples/merchant-demo/Quickstart.java down
+```
+
+The demo uses its own Compose project with a temporary database. Restarting the quickstart resets that demo. The merchant keeps orders and deduplication IDs in memory. A real merchant should persist the ID and business change in one transaction.
+
+## Known limitations
+
+- Delivery is at least once. Check the signature on the exact body, reject timestamps outside a five-minute window, and deduplicate by the signed envelope ID before applying effects.
+- The example accepts individual refund events without inferring that a whole order was refunded. A `payment.refunded` event with an order ID advances that order to refunded. The demo assumes one payment per order.
+- Reconciliation cannot discover an entity if every webhook was lost. It excludes captured payments and orders.
+- Admin pagination cursors are unsigned. Restrict admin and metrics access. Automatic retention and rate limiting are outside this version.
+
 ## How an event moves through PayInBox
 
 1. The [webhook endpoint](src/main/java/io/payinbox/Api.java) verifies the HMAC-SHA256 signature over the raw bytes. It acknowledges the event after PostgreSQL commits it. A unique constraint prevents concurrent copies from creating duplicate inbox rows.
@@ -13,7 +44,7 @@ If a capture arrives before its authorization, PayInBox keeps the payment captur
 3. The [forwarder](src/main/java/io/payinbox/Forwarder.java) signs each delivery and retries transient failures with exponential backoff and jitter. A lease lets another worker recover abandoned deliveries.
 4. The optional [reconciler](src/main/java/io/payinbox/Reconciler.java) checks stale payments and refunds against Razorpay. A repair goes through the same state machine as a webhook.
 
-## Run locally
+## Connect your own merchant
 
 Install JDK 21, Maven 3.9 and Docker with Compose v2.
 
