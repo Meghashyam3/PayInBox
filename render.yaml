@@ -7,10 +7,10 @@ databases:
 services:
   - type: web
     name: payinbox
-    runtime: image
+    runtime: docker
     plan: free
-    image:
-      url: ghcr.io/meghashyam3/payinbox-java:phase-9
+    dockerfilePath: ./Dockerfile.render
+    autoDeployTrigger: "off"
     healthCheckPath: /ready
     envVars:
       - key: PAYINBOX_DB_HOST

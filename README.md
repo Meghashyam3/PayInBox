@@ -109,7 +109,7 @@ Reconciliation checks known failed or authorized payments and pending refunds. I
 
 ## Hosted test deployment
 
-The [Render blueprint](render.yaml) expects a published `ghcr.io/meghashyam3/payinbox-java:phase-9` image built with the Dockerfile's `hosted` target. Confirm the image exists and Render can pull it before provisioning. The default Docker build still supports the separate CLI commands above.
+The [Render blueprint](render.yaml) builds the Java sources with [Dockerfile.render](Dockerfile.render). The build context includes only the Maven project file and runtime sources. Automatic deploys are off. Deploy a verified revision manually. The separate GHCR image `ghcr.io/meghashyam3/payinbox-java:phase-9` remains private. The default Docker build still supports the separate CLI commands above.
 
 The hosted target migrates a private PostgreSQL 16 database on startup, then runs the API and worker together on port 8000. Render checks `/ready`. The blueprint generates separate admin and metrics tokens. Reconciliation stays off.
 
