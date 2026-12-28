@@ -10,7 +10,7 @@ services:
     runtime: image
     plan: free
     image:
-      url: ghcr.io/meghashyam3/payinbox:phase-9
+      url: ghcr.io/meghashyam3/payinbox-java:phase-9
     healthCheckPath: /ready
     envVars:
       - key: PAYINBOX_DB_HOST
