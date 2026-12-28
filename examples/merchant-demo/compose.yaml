@@ -40,6 +40,7 @@ services:
     command: [serve, --with-worker]
     environment:
       <<: *service
+      PAYINBOX_METRICS_TOKEN: ${DEMO_METRICS_TOKEN:?Use Quickstart.java}
       PAYINBOX_ADMIN_API_KEY: ${DEMO_ADMIN_KEY:?Use Quickstart.java}
       PAYINBOX_RAZORPAY_WEBHOOK_SECRETS: ${DEMO_WEBHOOK_KEY:?Use Quickstart.java}
       PAYINBOX_FORWARD_SECRET: ${DEMO_FORWARD_KEY:?Use Quickstart.java}

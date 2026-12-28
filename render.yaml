@@ -1,0 +1,39 @@
+databases:
+  - name: payinbox-db
+    databaseName: payinbox
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []
+services:
+  - type: web
+    name: payinbox
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/meghashyam3/payinbox:phase-9
+    healthCheckPath: /ready
+    envVars:
+      - key: PAYINBOX_DB_HOST
+        fromDatabase:
+          name: payinbox-db
+          property: host
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: payinbox-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: payinbox-db
+          property: password
+      - key: PAYINBOX_ADMIN_API_KEY
+        generateValue: true
+      - key: PAYINBOX_METRICS_TOKEN
+        generateValue: true
+      - key: PAYINBOX_RAZORPAY_WEBHOOK_SECRETS
+        sync: false
+      - key: PAYINBOX_FORWARD_SECRET
+        sync: false
+      - key: PAYINBOX_FORWARD_URL
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx240m -XX:ActiveProcessorCount=2"

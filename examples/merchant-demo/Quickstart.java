@@ -106,7 +106,12 @@ class Quickstart {
       throw new IllegalArgumentException("Run from the PayInBox root");
     var random = new SecureRandom();
     for (String name :
-        List.of("DEMO_DB_PASSWORD", "DEMO_ADMIN_KEY", "DEMO_FORWARD_KEY", "DEMO_WEBHOOK_KEY")) {
+        List.of(
+            "DEMO_METRICS_TOKEN",
+            "DEMO_DB_PASSWORD",
+            "DEMO_ADMIN_KEY",
+            "DEMO_FORWARD_KEY",
+            "DEMO_WEBHOOK_KEY")) {
       byte[] bytes = new byte[32];
       random.nextBytes(bytes);
       keys.put(name, HexFormat.of().formatHex(bytes));
@@ -115,7 +120,12 @@ class Quickstart {
       compose("down");
       return;
     }
-    if (args.length > 0) throw new IllegalArgumentException("Use no arguments or down");
+    if (Arrays.equals(args, new String[] {"--test-webhook"})) {
+      String test = System.getenv("PAYINBOX_SMOKE_SECRET");
+      if (test == null || test.length() < 32 || !test.matches("[A-Za-z0-9_-]+"))
+        throw new IllegalArgumentException("Set a dedicated random test webhook secret");
+      keys.put("DEMO_WEBHOOK_KEY", test);
+    } else if (args.length > 0) throw new IllegalArgumentException("Use --test-webhook or down");
     long start = System.nanoTime();
     build(Path.of("pom.xml"));
     build(example.resolve("pom.xml"));

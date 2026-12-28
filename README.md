@@ -106,3 +106,11 @@ docker compose exec api java -jar app.jar reconcile --once
 ```
 
 Reconciliation checks known failed or authorized payments and pending refunds. It cannot discover entities whose webhooks were all lost. Captured payments and orders are outside its scope.
+
+## Hosted test deployment
+
+The [Render blueprint](render.yaml) expects a published `ghcr.io/meghashyam3/payinbox:phase-9` image built with the Dockerfile's `hosted` target. Confirm the image exists and Render can pull it before provisioning. The default Docker build still supports the separate CLI commands above.
+
+The hosted target migrates a private PostgreSQL 16 database on startup, then runs the API and worker together on port 8000. Render checks `/ready`. The blueprint generates separate admin and metrics tokens. Reconciliation stays off.
+
+Use a dedicated test installation. Supply a random test webhook secret in `PAYINBOX_RAZORPAY_WEBHOOK_SECRETS`, an HTTPS merchant endpoint in `PAYINBOX_FORWARD_URL`, and a separate random signing key of at least 32 characters in `PAYINBOX_FORWARD_SECRET`. The merchant must verify that key. Never put credentials in the blueprint. Use only test events and remove the service and database after testing.
