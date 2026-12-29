@@ -113,4 +113,10 @@ The [Render blueprint](render.yaml) builds the Java sources with [Dockerfile.ren
 
 The hosted target migrates a private PostgreSQL 16 database on startup, then runs the API and worker together on port 8000. Render checks `/ready`. The blueprint generates separate admin and metrics tokens. Reconciliation stays off.
 
-Use a dedicated test installation. Supply a random test webhook secret in `PAYINBOX_RAZORPAY_WEBHOOK_SECRETS`, an HTTPS merchant endpoint in `PAYINBOX_FORWARD_URL`, and a separate random signing key of at least 32 characters in `PAYINBOX_FORWARD_SECRET`. The merchant must verify that key. Never put credentials in the blueprint. Use only test events and remove the service and database after testing.
+For a fresh synthetic deployment, select public PayInBox, branch `main` and `render.yaml` in Render. Confirm three free resources before applying. If credentials are requested, refresh the preview and check the selected commit.
+
+- `payinbox-db` is the private PostgreSQL database.
+- `payinbox-merchant` receives signed events at `/events`. Its public health endpoint is `/health`. To view `/orders`, send the generated `MERCHANT_ORDERS_TOKEN` as a bearer token. The ledger resets on restart.
+- `payinbox-api` builds its HTTPS destination from the assigned merchant hostname. It imports the generated merchant forwarding key. Render generates the independent inbound webhook secret, admin key and metrics token. Retrieve the inbound secret from the API environment only when signing a synthetic test. Never expose keys in logs or Git.
+
+Only use synthetic events. The free web services share workspace hours and can sleep. The free database expires. Check [Render free limits](https://render.com/docs/free) before applying. No external payment account is required.

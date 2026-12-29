@@ -24,6 +24,7 @@ public final class Merchant implements AutoCloseable {
   private static final int MAX_BYTES = 1_048_576;
   private final SecretKeySpec key;
   private final Clock clock;
+  private final String ordersToken;
   private final HttpServer server;
   private final Set<UUID> seen = new HashSet<>();
   private final Map<String, Order> orders = new TreeMap<>();
@@ -33,6 +34,14 @@ public final class Merchant implements AutoCloseable {
   static final List<String> STATES = List.of("failed", "authorized", "paid", "refunded");
 
   Merchant(InetSocketAddress address, String secret, Clock clock) throws IOException {
+    this(address, secret, clock, null);
+  }
+
+  Merchant(InetSocketAddress address, String secret, Clock clock, String ordersToken)
+      throws IOException {
+    if (ordersToken != null && ordersToken.strip().length() < 32)
+      throw new IllegalArgumentException("Invalid merchant orders token");
+    this.ordersToken = ordersToken;
     if (secret == null || secret.strip().length() < 32 || secret.startsWith("CHANGE_ME"))
       throw new IllegalArgumentException(
           "Set PAYINBOX_FORWARD_SECRET to a random value of at least 32 characters");
@@ -59,14 +68,29 @@ public final class Merchant implements AutoCloseable {
         new Merchant(
             new InetSocketAddress(9000),
             System.getenv("PAYINBOX_FORWARD_SECRET"),
-            Clock.systemUTC());
+            Clock.systemUTC(),
+            System.getenv("MERCHANT_ORDERS_TOKEN"));
     Runtime.getRuntime().addShutdownHook(new Thread(merchant::close));
   }
 
   private void handle(HttpExchange x) throws IOException {
     try (x) {
       String path = x.getRequestURI().getPath();
+      if (path.equals("/health") && x.getRequestMethod().equals("GET")) {
+        reply(x, 200, Map.of("status", "ok"));
+        return;
+      }
       if (path.equals("/orders") && x.getRequestMethod().equals("GET")) {
+        var auth = x.getRequestHeaders().get("Authorization");
+        if (ordersToken != null
+            && (auth == null
+                || auth.size() != 1
+                || !MessageDigest.isEqual(
+                    ("Bearer " + ordersToken).getBytes(StandardCharsets.UTF_8),
+                    auth.getFirst().getBytes(StandardCharsets.UTF_8)))) {
+          reply(x, 401, Map.of("error", "unauthorized"));
+          return;
+        }
         reply(x, 200, snapshot());
         return;
       }

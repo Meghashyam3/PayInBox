@@ -17,4 +17,4 @@ CMD ["serve"]
 # Hosted test instance uses private PostgreSQL and runs both roles.
 FROM runtime AS hosted
 ENV PAYINBOX_ENVIRONMENT=production PAYINBOX_RECONCILE_ENABLED=false SPRING_FLYWAY_ENABLED=true
-ENTRYPOINT ["sh","-ec","export PAYINBOX_DATABASE_URL=jdbc:postgresql://${PAYINBOX_DB_HOST:?missing_db_host}:5432/payinbox; exec java -jar app.jar serve --with-worker"]
+ENTRYPOINT ["sh","-ec","export PAYINBOX_DATABASE_URL=jdbc:postgresql://${PAYINBOX_DB_HOST:?missing_db_host}:5432/payinbox PAYINBOX_FORWARD_URL=https://${PAYINBOX_MERCHANT_HOST:?missing_merchant_host}/events; exec java -jar app.jar serve --with-worker"]

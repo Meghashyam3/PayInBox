@@ -1,0 +1,14 @@
+FROM maven:3.9.11-eclipse-temurin-21-alpine@sha256:922927df2c662cdd47ddb116443d6bec4696cfae3de1a0ddac8fcc7b87ce61ae AS build
+WORKDIR /build
+COPY pom.xml .
+COPY src/main src/main
+RUN mvn -B -ntp -Dmaven.test.skip=true package
+
+FROM eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
+RUN apk upgrade --no-cache
+WORKDIR /app
+COPY --from=build /build/target/merchant-demo.jar merchant.jar
+USER 10001:10001
+EXPOSE 9000
+HEALTHCHECK --interval=3s --timeout=2s --start-period=10s CMD wget -qO- http://127.0.0.1:9000/health || exit 1
+ENTRYPOINT ["sh","-ec",": ${MERCHANT_ORDERS_TOKEN:?missing_orders_token}; exec java -jar merchant.jar"]

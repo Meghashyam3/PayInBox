@@ -6,7 +6,24 @@ databases:
     ipAllowList: []
 services:
   - type: web
-    name: payinbox
+    name: payinbox-merchant
+    runtime: docker
+    plan: free
+    dockerContext: ./examples/merchant-demo
+    dockerfilePath: ./examples/merchant-demo/Dockerfile.render
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: PAYINBOX_ENVIRONMENT
+        value: development
+      - key: PAYINBOX_FORWARD_SECRET
+        generateValue: true
+      - key: MERCHANT_ORDERS_TOKEN
+        generateValue: true
+      - key: JAVA_TOOL_OPTIONS
+        value: "-Xmx160m -XX:ActiveProcessorCount=2"
+  - type: web
+    name: payinbox-api
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile.render
@@ -30,10 +47,16 @@ services:
       - key: PAYINBOX_METRICS_TOKEN
         generateValue: true
       - key: PAYINBOX_RAZORPAY_WEBHOOK_SECRETS
-        sync: false
+        generateValue: true
       - key: PAYINBOX_FORWARD_SECRET
-        sync: false
-      - key: PAYINBOX_FORWARD_URL
-        sync: false
+        fromService:
+          type: web
+          name: payinbox-merchant
+          envVarKey: PAYINBOX_FORWARD_SECRET
+      - key: PAYINBOX_MERCHANT_HOST
+        fromService:
+          type: web
+          name: payinbox-merchant
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
       - key: JAVA_TOOL_OPTIONS
         value: "-Xmx240m -XX:ActiveProcessorCount=2"
